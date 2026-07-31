@@ -24,21 +24,59 @@ docker-compose up -d --build
 # Access at http://localhost:3100
 ```
 
-### Raspberry Pi / Portainer Deployment
+## Portainer Stack Deployment
+
+### Prerequisites
+
+Create a Docker volume for persistent data:
+
+```bash
+docker volume create messenger-data
+```
+
+### Deploy via Portainer
 
 1. In Portainer, go to **Stacks** → **Add stack**
 2. Name it `offline-messenger`
-3. Choose **Git Repository** or **Web Editor**
-4. Paste the `docker-compose.yml` content (or point to your repo)
-5. Set resource limits if needed:
-   ```yaml
-   deploy:
-     resources:
-       limits:
-         memory: 512M
-   ```
-6. Click **Deploy the stack**
-7. Access at `http://<your-pi-ip>:3100`
+3. Choose **Git Repository** as the build source
+4. Enter the repository URL: `https://github.com/cristianbisca/OfflineMessenger`
+5. Set Build context to `.` and Docker compose file to `docker-compose.yml`
+6. Configure environment variables:
+
+| Variable | Default | Description |
+|---|---|---|
+| `PORT` | `3100` | Server port (uses `network_mode: host`) |
+| `SESSION_SECRET` | `offline-messenger-secret-key-change-me` | Secret key for session encryption — **change in production** |
+| `MAX_FILE_SIZE` | `52428800` | Max upload size in bytes (default 50MB) |
+
+7. Click **Deploy the stack**
+8. Access at `http://<your-host-ip>:3100`
+
+### Deploy via Web Editor
+
+Copy the following into Portainer's Web Editor:
+
+```yaml
+version: "3"
+
+services:
+  offline-messenger:
+    build: .
+    container_name: offline-messenger
+    network_mode: host
+    environment:
+      - NODE_ENV=production
+      - PORT=${PORT:-3100}
+      - SESSION_SECRET=${SESSION_SECRET:-change-me-to-secure-value}
+      - MAX_FILE_SIZE=${MAX_FILE_SIZE:-52428800}
+    volumes:
+      - messenger-data:/app/data
+    restart: unless-stopped
+
+volumes:
+  messenger-data:
+    external: true
+```
 
 ## Local Development
 
@@ -71,7 +109,8 @@ cd client && npm start
 | Environment Variable | Default | Description |
 |---|---|---|
 | `PORT` | `3100` | Server port |
-| `MAX_FILE_SIZE` | `10485760` | Max upload size in bytes (10MB) |
+| `SESSION_SECRET` | `offline-messenger-secret-key-change-me` | Session encryption secret |
+| `MAX_FILE_SIZE` | `52428800` | Max upload size in bytes (50MB) |
 | `DB_PATH` | `./data/messenger.db` | SQLite database path |
 
 ## Architecture
@@ -113,28 +152,28 @@ cd client && npm start
 
 ### Conversations
 - `GET /api/conversations` — List user conversations
-- `POST /api/conversations/direct` — Start direct conversation
-- `POST /api/conversations/group` — Create group chat
+- `POST /api/conversations` — Create direct or group conversation
 
 ### Messages
-- `GET /api/messages/:conversationId` — Get messages
-- `POST /api/messages/:conversationId` — Send text message
-- `POST /api/files/:conversationId` — Upload file/image
+- `GET /api/conversations/:id/messages` — Get messages
+- `POST /api/conversations/:id/messages` — Send text or file message
+
+### Health
+- `GET /api/health` — Health check endpoint
 
 ## WebSocket Events
 
 | Event | Direction | Description |
 |---|---|---|
-| `message:send` | Client→Server | Send a message |
-| `message:new` | Server→Client | New message received |
-| `typing:start` | Client→Server | User started typing |
-| `typing:stop` | Client→Server | User stopped typing |
-| `user:online` | Server→Client | User came online |
-| `user:offline` | Server→Client | User went offline |
+| `authenticate` | Client→Server | Authenticate socket with userId |
+| `new_message` | Server→Client | New message received |
+| `user_typing` | Server→Client | User typing indicator |
+| `user_status` | Server→Client | User online/offline status |
+| `group_created` | Server→Client | New group chat created |
 
 ## Data Persistence
 
-All data is stored in the `/app/data` volume:
+All data is stored in the `messenger-data` Docker volume (`/app/data` inside container):
 - `messenger.db` — SQLite database (users, conversations, messages)
 - `uploads/` — Shared files and images
 - `avatars/` — User profile pictures
