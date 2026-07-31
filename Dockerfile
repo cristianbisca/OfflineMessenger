@@ -7,10 +7,10 @@ WORKDIR /app
 COPY package*.json ./
 RUN npm ci --only=production
 
-# Copy client package files and build frontend
+# Copy client package files and build frontend (need all deps including devDependencies for react-scripts)
 COPY client/package*.json ./client/
-RUN cd client && npm ci
-RUN cd client && npm run build
+RUN cd client && npm install
+RUN cd client && NODE_ENV=production npm run build
 
 # Copy source code
 COPY server ./server
