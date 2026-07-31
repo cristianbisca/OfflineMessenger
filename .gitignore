@@ -1,6 +1,5 @@
 node_modules/
 client/node_modules/
-client/build/
 data/*.db
 data/uploads/*
 data/avatars/*

@@ -1,22 +1,4 @@
-# ---- Build Stage ----
-FROM node:18-alpine AS build
-
-WORKDIR /app
-
-# Copy backend package files
-COPY package*.json ./
-RUN npm ci --only=production
-
-# Copy client package files and build frontend (need all deps including devDependencies for react-scripts)
-COPY client/package*.json ./client/
-RUN cd client && npm install
-RUN cd client && NODE_ENV=production npm run build
-
-# Copy source code
-COPY server ./server
-COPY client ./client
-
-# ---- Production Stage ----
+# ---- Runtime Stage ----
 FROM node:18-alpine
 
 WORKDIR /app
@@ -24,14 +6,13 @@ WORKDIR /app
 # Create non-root user
 RUN addgroup -S appgroup && adduser -S appuser -G appgroup
 
-# Install dependencies
+# Install backend dependencies (production only)
 COPY package*.json ./
 RUN npm ci --only=production
 
-# Copy built frontend and server from build stage
-COPY --from=build /app/server ./server
-COPY --from=build /app/client/build ./client/build
-COPY --from=build /app/node_modules ./node_modules
+# Copy server source and pre-built frontend
+COPY server/ ./server/
+COPY client/build/ ./client/build/
 
 # Create data directories and set permissions
 RUN mkdir -p /app/data/uploads /app/data/avatars && chown -R appuser:appgroup /app
