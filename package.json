@@ -1,0 +1,29 @@
+{
+  "name": "offline-messenger",
+  "version": "1.0.0",
+  "description": "Offline/local network messaging app - WhatsApp-like, no cloud required",
+  "main": "server/index.js",
+  "scripts": {
+    "start": "node server/index.js",
+    "dev": "nodemon server/index.js",
+    "build": "npm install && cd client && npm install && npm run build",
+    "client": "cd client && npm start"
+  },
+  "keywords": ["messaging", "offline", "local-network", "chat"],
+  "author": "",
+  "license": "MIT",
+  "dependencies": {
+    "express": "^4.18.2",
+    "socket.io": "^4.7.2",
+    "sql.js": "^1.10.3",
+    "multer": "^1.4.5-lts.1",
+    "uuid": "^9.0.0",
+    "bcryptjs": "^2.4.3",
+    "express-session": "^1.7.1",
+    "compression": "^1.7.4",
+    "fs-extra": "^11.2.0"
+  },
+  "devDependencies": {
+    "nodemon": "^3.0.2"
+  }
+}

@@ -1,0 +1,19 @@
+version: "3"
+
+services:
+  offline-messenger:
+    build: .
+    container_name: offline-messenger
+    network_mode: host
+    environment:
+      - NODE_ENV=production
+      - PORT=${PORT:-3100}
+      - SESSION_SECRET=${SESSION_SECRET:-offline-messenger-secret-key-change-me}
+      - MAX_FILE_SIZE=${MAX_FILE_SIZE:-52428800}  # 50MB default
+    volumes:
+      - messenger-data:/app/data
+    restart: unless-stopped
+
+volumes:
+  messenger-data:
+    external: true
