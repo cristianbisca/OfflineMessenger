@@ -25,9 +25,23 @@ app.use(compression());
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
+// Auto-generate SESSION_SECRET if not provided, and persist it for consistency across restarts
+let sessionSecret = process.env.SESSION_SECRET;
+if (!sessionSecret) {
+  const SECRET_FILE = path.join(__dirname, '..', 'data', '.session_secret');
+  if (fs.existsSync(SECRET_FILE)) {
+    sessionSecret = fs.readFileSync(SECRET_FILE, 'utf8').trim();
+  } else {
+    sessionSecret = require('crypto').randomBytes(32).toString('hex');
+    fs.mkdirSync(path.dirname(SECRET_FILE), { recursive: true });
+    fs.writeFileSync(SECRET_FILE, sessionSecret);
+    console.log('[Session] Auto-generated SESSION_SECRET (no env var set)');
+  }
+}
+
 // Session configuration
 app.use(session({
-  secret: process.env.SESSION_SECRET || 'offline-messenger-secret-key-change-me',
+  secret: sessionSecret,
   resave: false,
   saveUninitialized: false,
   cookie: {
