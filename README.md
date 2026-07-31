@@ -34,23 +34,25 @@ Create a Docker volume for persistent data:
 docker volume create messenger-data
 ```
 
-### Deploy via Portainer
+### Deploy via Portainer (Zero Config)
+
+No environment variables are required — the app works out of the box with sensible defaults. `SESSION_SECRET` is auto-generated on first startup and persisted across restarts.
 
 1. In Portainer, go to **Stacks** → **Add stack**
 2. Name it `offline-messenger`
 3. Choose **Git Repository** as the build source
 4. Enter the repository URL: `https://github.com/cristianbisca/OfflineMessenger`
 5. Set Build context to `.` and Docker compose file to `docker-compose.yml`
-6. Configure environment variables:
+6. Click **Deploy the stack**
+7. Access at `http://<your-host-ip>:3100`
+
+### Optional Environment Variables
 
 | Variable | Default | Description |
 |---|---|---|
 | `PORT` | `3100` | Server port (uses `network_mode: host`) |
-| `SESSION_SECRET` | `offline-messenger-secret-key-change-me` | Secret key for session encryption — **change in production** |
+| `SESSION_SECRET` | Auto-generated | Session encryption secret. If not set, a random key is generated on first start and saved to `/app/data/.session_secret`. Override this only if you need a specific value. |
 | `MAX_FILE_SIZE` | `52428800` | Max upload size in bytes (default 50MB) |
-
-7. Click **Deploy the stack**
-8. Access at `http://<your-host-ip>:3100`
 
 ### Deploy via Web Editor
 
@@ -67,7 +69,6 @@ services:
     environment:
       - NODE_ENV=production
       - PORT=${PORT:-3100}
-      - SESSION_SECRET=${SESSION_SECRET:-change-me-to-secure-value}
       - MAX_FILE_SIZE=${MAX_FILE_SIZE:-52428800}
     volumes:
       - messenger-data:/app/data
@@ -109,32 +110,32 @@ cd client && npm start
 | Environment Variable | Default | Description |
 |---|---|---|
 | `PORT` | `3100` | Server port |
-| `SESSION_SECRET` | `offline-messenger-secret-key-change-me` | Session encryption secret |
+| `SESSION_SECRET` | Auto-generated | Session encryption secret (persisted in `/app/data/.session_secret`) |
 | `MAX_FILE_SIZE` | `52428800` | Max upload size in bytes (50MB) |
 | `DB_PATH` | `./data/messenger.db` | SQLite database path |
 
 ## Architecture
 
 ```
-┌─────────────────────────────────────┐
-│         Browser (React SPA)          │
-│  ┌───────────────────────────────┐   │
-│  │  Socket.io Client (WebSocket) │   │
-│  └──────────────┬────────────────┘   │
-│                 │ HTTP + WS           │
-└─────────────────┼─────────────────────┘
-                  │
-┌─────────────────▼─────────────────────┐
-│      Express.js + Socket.io Server    │
-│  ┌──────────┐  ┌──────────────────┐   │
-│  │ REST API │  │ WebSocket Events │   │
-│  └────┬─────┘  └────────┬─────────┘   │
-│       │                  │             │
-│  ┌────▼──────────────────▼─────────┐   │
-│  │        SQLite Database          │   │
-│  │    + Local File Storage         │   │
-│  └─────────────────────────────────┘   │
-└────────────────────────────────────────┘
++---------------------------------------------------+
+│              Browser (React SPA)                   │
+│  +---------------------------------------------+   │
+│  │         Socket.io Client (WebSocket)        │   │
+│  +------------------------+----------------------+   │
+│                           │ HTTP + WS               │
++---------------------------+--------------------------+
+                            │
++---------------------------v--------------------------+
+│              Express.js + Socket.io Server           │
+│  +--------------+  +----------------------------+    │
+│  │   REST API   │  │       WebSocket Events     │    │
+│  +------+-------+  +-------------+--------------+    │
+│         |                          |                  │
+│  +------v--------------------------v----------------+ │
+│  │               SQLite Database                    │ │
+│  │            + Local File Storage                  │ │
+│  +--------------------------------------------------+ │
++--------------------------------------------------------+
 ```
 
 ## API Endpoints
@@ -177,6 +178,16 @@ All data is stored in the `messenger-data` Docker volume (`/app/data` inside con
 - `messenger.db` — SQLite database (users, conversations, messages)
 - `uploads/` — Shared files and images
 - `avatars/` — User profile pictures
+- `.session_secret` — Auto-generated session secret (if not set via env var)
+
+## Docker Build Notes
+
+The frontend is pre-built before deployment (`client/build/` is included in the repository). The Dockerfile uses a single-stage build that only installs production backend dependencies and copies the ready-to-serve frontend. This eliminates build-time dependencies and reduces image build time significantly.
+
+To rebuild the frontend after making changes:
+```bash
+cd client && npm install && npm run build && cd ..
+```
 
 ## License
 
